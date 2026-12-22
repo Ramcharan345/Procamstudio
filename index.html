@@ -55,14 +55,14 @@ button{color:white;cursor:pointer;font:inherit}
 <div class="camera">
 
 <video id="video" autoplay playsinline muted></video>
-<img id="preview" alt="Photo preview">
+<img id="preview" alt="Selected image preview">
 <div id="grid"></div>
 
 <div id="startScreen">
 <h1>PROCAM STUDIO</h1>
 <p>Professional mobile photography</p>
 <button id="startButton">OPEN CAMERA</button>
-<p id="startMessage">Allow camera access when requested.</p>
+<p id="startMessage">Allow camera access when Chrome asks.</p>
 </div>
 
 <div class="top">
@@ -232,7 +232,8 @@ const phone={
 "Samsung Landscape":"saturate(130%) contrast(110%)",
 "Pixel Natural":"saturate(108%) contrast(106%)",
 "Pixel Vivid":"saturate(140%) contrast(110%)",
-"Flagship Vivid":"saturate(145%) contrast(115%)"
+"Flagship Vivid":"saturate(145%) contrast(115%)",
+"iPhone Cinematic":"contrast(110%) saturate(90%)"
 };
 
 const camera={
@@ -247,7 +248,8 @@ const camera={
 "Warm Film":"sepia(20%) saturate(120%)",
 "Soft Film":"contrast(90%) saturate(95%)",
 "Classic":"contrast(105%) saturate(105%)",
-"Vibrant":"saturate(155%) contrast(110%)"
+"Vibrant":"saturate(155%) contrast(110%)",
+"Leica Natural":"contrast(108%) saturate(105%)"
 };
 
 const cinema={
@@ -258,7 +260,11 @@ const cinema={
 "Vintage":"sepia(35%) saturate(85%)",
 "Golden":"sepia(20%) saturate(130%)",
 "Sunset":"sepia(25%) saturate(145%)",
-"Night Cinema":"brightness(80%) contrast(125%) saturate(85%)"
+"Night Cinema":"brightness(80%) contrast(125%) saturate(85%)",
+"Dream":"brightness(108%) saturate(90%) contrast(90%)",
+"Teal Orange":"hue-rotate(-15deg) saturate(130%) contrast(115%)",
+"Matte":"contrast(85%) brightness(105%) saturate(85%)",
+"Drama":"contrast(140%) saturate(90%)"
 };
 
 function setStatus(message){
@@ -291,16 +297,13 @@ $(id).appendChild(b);
 function whiteBalanceFilter(){
 let amount=settings.warmth;
 const wb=settings.whiteBalance;
-
 if(wb==="daylight")amount+=8;
 if(wb==="cloudy")amount+=16;
 if(wb==="tungsten")amount-=22;
 if(wb==="fluorescent")amount-=8;
 if(wb==="warm")amount+=25;
 if(wb==="cool")amount-=25;
-
 amount=Math.max(-75,Math.min(75,amount));
-
 if(amount>0)return "sepia("+amount*.45+"%) saturate("+(100+amount*.25)+"%)";
 if(amount<0)return "hue-rotate("+Math.abs(amount)*.35+"deg) saturate("+(100+Math.abs(amount)*.2)+"%)";
 return "";
@@ -308,22 +311,14 @@ return "";
 
 function updateImage(){
 const effects=[];
-
 if(presetFilter!=="none")effects.push(presetFilter);
 
 let brightness=settings.brightness+settings.exposure*10;
 let contrast=settings.contrast;
 let saturation=settings.saturation;
 
-if(night){
-brightness+=22;
-contrast-=10;
-}
-if(hdr){
-brightness+=5;
-contrast+=18;
-saturation+=8;
-}
+if(night){brightness+=22;contrast-=10}
+if(hdr){brightness+=5;contrast+=18;saturation+=8}
 
 effects.push("brightness("+Math.max(30,brightness)+"%)");
 effects.push("contrast("+Math.max(30,contrast)+"%)");
@@ -339,37 +334,70 @@ $("preview").style.filter=filter;
 
 async function startCamera(){
 try{
-if(!navigator.mediaDevices?.getUserMedia){
-throw new Error("Use Chrome with HTTPS.");
+setStatus("STARTING CAMERA...");
+$("startMessage").textContent="Waiting for camera permission...";
+
+if(!window.isSecureContext){
+throw new Error("Camera requires a secure HTTPS website.");
 }
 
-if(stream)stream.getTracks().forEach(t=>t.stop());
+if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+throw new Error("Camera API unavailable. Open this site in Chrome.");
+}
 
-setStatus("REQUESTING CAMERA...");
+if(stream){
+stream.getTracks().forEach(track=>track.stop());
+stream=null;
+}
 
-stream=await navigator.mediaDevices.getUserMedia({
+video.pause();
+video.srcObject=null;
+
+const constraints={
 audio:false,
 video:{
 facingMode:{ideal:facing},
-width:{ideal:1920},
-height:{ideal:1080}
+width:{ideal:1280},
+height:{ideal:720}
 }
+};
+
+try{
+stream=await navigator.mediaDevices.getUserMedia(constraints);
+}catch(firstError){
+console.warn("Preferred camera settings failed:",firstError);
+stream=await navigator.mediaDevices.getUserMedia({
+audio:false,
+video:true
 });
+}
 
 video.srcObject=stream;
 video.style.display="block";
 $("preview").style.display="none";
+
+await new Promise((resolve,reject)=>{
+video.onloadedmetadata=()=>resolve();
+video.onerror=()=>reject(new Error("Video could not load."));
+});
+
 await video.play();
 
 $("startScreen").style.display="none";
+applyZoom();
 updateImage();
 setStatus("CAMERA READY");
 
-}catch(e){
-console.error(e);
-setStatus("CAMERA ERROR: "+e.name);
-$("startMessage").textContent=e.message;
+}catch(error){
+console.error("Camera error:",error);
+if(stream){
+stream.getTracks().forEach(track=>track.stop());
+stream=null;
+}
+
 $("startScreen").style.display="flex";
+$("startMessage").textContent=error.name+": "+error.message;
+setStatus("CAMERA FAILED");
 }
 }
 
@@ -396,12 +424,11 @@ $("grid").style.display=gridOn?"block":"none";
 
 async function toggleFlash(){
 if(!stream)return setStatus("START CAMERA FIRST");
-
 const track=stream.getVideoTracks()[0];
 const caps=track.getCapabilities?track.getCapabilities():{};
 
 if(!caps.torch){
-setStatus("FLASH NOT SUPPORTED");
+setStatus("FLASH NOT SUPPORTED ON THIS CAMERA");
 return;
 }
 
@@ -471,14 +498,11 @@ $("exposure").value=0;
 $("warmth").value=0;
 $("whiteBalance").value="auto";
 $("hdrStrength").value=0;
-
 settings.hdrStrength=0;
 night=false;
 hdr=false;
-
 $("nightBtn").classList.remove("active");
 $("hdrBtn").classList.remove("active");
-
 updatePro();
 }
 
@@ -492,13 +516,11 @@ try{
 const canvas=document.createElement("canvas");
 canvas.width=64;
 canvas.height=64;
-
 const ctx=canvas.getContext("2d",{willReadFrequently:true});
 ctx.drawImage(video,0,0,64,64);
-
 const pixels=ctx.getImageData(0,0,64,64).data;
-let total=0;
-let red=0,green=0,blue=0;
+
+let total=0,red=0,green=0,blue=0;
 const count=pixels.length/4;
 
 for(let i=0;i<pixels.length;i+=4){
@@ -509,24 +531,14 @@ total+=(pixels[i]+pixels[i+1]+pixels[i+2])/3;
 }
 
 const average=total/count;
-const r=red/count;
-const g=green/count;
-const b=blue/count;
+const r=red/count,g=green/count,b=blue/count;
 
-let brightness=105;
-let contrast=110;
-let saturation=110;
-let exposure=0.5;
-let warmth=0;
+let brightness=105,contrast=110,saturation=110,exposure=.5,warmth=0;
 
 if(average<65){
-brightness=135;
-contrast=118;
-exposure=1.5;
+brightness=135;contrast=118;exposure=1.5;
 }else if(average>185){
-brightness=95;
-contrast=110;
-exposure=-0.5;
+brightness=95;contrast=110;exposure=-.5;
 }
 
 if(r>g+20&&r>b+20)warmth=-8;
@@ -555,8 +567,7 @@ return;
 
 const canvas=document.createElement("canvas");
 const ratio=$("ratio").value;
-let w=video.videoWidth;
-let h=video.videoHeight;
+let w=video.videoWidth,h=video.videoHeight;
 
 if(ratio==="16:9"){
 if(w/h>16/9)w=h*16/9;
@@ -564,13 +575,11 @@ else h=w*9/16;
 }
 if(ratio==="1:1"){
 const side=Math.min(w,h);
-w=side;
-h=side;
+w=side;h=side;
 }
 
 canvas.width=Math.round(w);
 canvas.height=Math.round(h);
-
 const ctx=canvas.getContext("2d");
 
 if(mirror&&facing==="user"){
@@ -583,13 +592,11 @@ ctx.drawImage(video,0,0,canvas.width,canvas.height);
 
 canvas.toBlob(blob=>{
 if(!blob)return setStatus("PHOTO FAILED");
-
 const url=URL.createObjectURL(blob);
 const a=document.createElement("a");
 a.href=url;
 a.download="ProCam-"+Date.now()+".jpg";
 a.click();
-
 setStatus("PHOTO SAVED");
 setTimeout(()=>URL.revokeObjectURL(url),10000);
 },"image/jpeg",Number($("quality").value));
@@ -619,7 +626,6 @@ setStatus("PHOTO IN "+remaining);
 
 function toggleRecording(){
 if(!stream)return setStatus("START CAMERA FIRST");
-
 if(!window.MediaRecorder)return setStatus("VIDEO NOT SUPPORTED");
 
 if(recording){
@@ -636,11 +642,9 @@ const options=MediaRecorder.isTypeSupported("video/webm;codecs=vp8")
 
 chunks=[];
 recorder=new MediaRecorder(stream,options);
-
 recorder.ondataavailable=e=>{
 if(e.data&&e.data.size)chunks.push(e.data);
 };
-
 recorder.onstop=()=>{
 const blob=new Blob(chunks,{type:"video/webm"});
 const url=URL.createObjectURL(blob);
@@ -656,7 +660,6 @@ recorder.start();
 recording=true;
 $("shutter").classList.add("recording");
 setStatus("RECORDING...");
-
 }catch(e){
 console.error(e);
 setStatus("RECORDING FAILED");
@@ -667,20 +670,17 @@ function openGallery(){
 const picker=document.createElement("input");
 picker.type="file";
 picker.accept="image/*";
-
 picker.onchange=()=>{
 const file=picker.files[0];
 if(!file)return;
 
 if(galleryURL)URL.revokeObjectURL(galleryURL);
 galleryURL=URL.createObjectURL(file);
-
 $("preview").src=galleryURL;
 $("preview").style.display="block";
 video.style.display="none";
 setStatus("GALLERY IMAGE");
 };
-
 picker.click();
 }
 
