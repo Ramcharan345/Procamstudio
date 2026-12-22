@@ -6,30 +6,30 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <meta name="theme-color" content="#08090b">
 <title>ProCam Studio</title>
+
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 body{background:#08090b;color:white;font-family:Arial,sans-serif;overflow:hidden}
-button{font:inherit;color:white;cursor:pointer}
+button{color:white;cursor:pointer;font:inherit}
 .camera{height:100dvh;width:100%;position:relative;overflow:hidden;background:#08090b}
-#video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-#preview{display:none;position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#08090b;z-index:2}
+#video,#preview{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#preview{display:none;object-fit:contain;background:#08090b;z-index:2}
 .top{position:absolute;top:0;left:0;right:0;padding:18px;display:flex;justify-content:space-between;align-items:center;background:linear-gradient(#000b,transparent);z-index:4}
-.logo{font-size:18px;font-weight:bold;letter-spacing:2px}
+.logo{font-size:19px;font-weight:bold;letter-spacing:2px}
 .subtitle{font-size:10px;color:#bbb;margin-top:5px;letter-spacing:1px}
 .circle{width:44px;height:44px;border:1px solid #ffffff55;border-radius:50%;background:#17191dcc;font-size:17px}
-#status{position:absolute;top:83px;left:0;right:0;text-align:center;font-size:11px;text-shadow:0 2px 5px black;z-index:4}
-.tools{position:absolute;right:12px;top:22%;display:flex;flex-direction:column;gap:11px;z-index:4}
-.tools .circle{backdrop-filter:blur(12px)}
+#status{position:absolute;top:83px;left:0;right:0;text-align:center;font-size:12px;text-shadow:0 2px 5px black;z-index:4}
+.tools{position:absolute;right:12px;top:20%;display:flex;flex-direction:column;gap:10px;z-index:4}
 .zoom{position:absolute;bottom:181px;left:0;right:0;display:flex;justify-content:center;gap:12px;z-index:4}
-.zoom button,.mode button{border:1px solid #ffffff44;background:#181818bb;padding:11px 17px;border-radius:25px}
+.zoom button,.mode button{border:1px solid #ffffff44;background:#181818bb;padding:12px 17px;border-radius:25px}
 .zoom button.active,.mode button.active{background:white;color:#111}
 .bottom{position:absolute;bottom:0;left:0;right:0;padding:15px 15px 28px;background:linear-gradient(transparent,#000e 35%);z-index:4}
 .mode{display:flex;justify-content:center;gap:8px;margin-bottom:18px}
 .capture{display:flex;justify-content:space-around;align-items:center}
-.shutter{height:74px;width:74px;border:5px solid white;border-radius:50%;background:white;box-shadow:0 0 0 5px #ffffff44}
+.shutter{height:76px;width:76px;border:5px solid white;border-radius:50%;background:white;box-shadow:0 0 0 5px #ffffff44}
 .shutter.recording{background:#e22}
 #grid{display:none;position:absolute;inset:0;z-index:3;pointer-events:none;background:linear-gradient(90deg,transparent 33%,#ffffff66 33.3%,transparent 33.6%,transparent 66%,#ffffff66 66.3%,transparent 66.6%),linear-gradient(transparent 33%,#ffffff66 33.3%,transparent 33.6%,transparent 66%,#ffffff66 66.3%,transparent 66.6%)}
-.panel{display:none;position:absolute;z-index:10;left:4%;right:4%;top:10%;bottom:13%;overflow:auto;background:#11141cf5;border:1px solid #555;border-radius:22px;padding:18px;backdrop-filter:blur(20px)}
+.panel{display:none;position:absolute;z-index:10;left:4%;right:4%;top:9%;bottom:12%;overflow:auto;background:#11141cf5;border:1px solid #555;border-radius:22px;padding:18px;backdrop-filter:blur(20px)}
 .panel h2{font-size:20px;margin-bottom:16px}
 .panel h3{font-size:13px;color:#bbb;margin:17px 0 10px}
 .panel button{background:#252a35;border:1px solid #555;border-radius:10px;padding:11px;margin:4px;font-size:12px}
@@ -104,10 +104,8 @@ button{font:inherit;color:white;cursor:pointer}
 </div>
 </div>
 
-<!-- SETTINGS -->
 <div class="panel" id="settingsPanel">
 <h2>Camera Settings</h2>
-<div class="section">
 <label>Photo ratio</label>
 <select id="ratio">
 <option value="4:3">4:3</option>
@@ -127,12 +125,10 @@ button{font:inherit;color:white;cursor:pointer}
 <option value="5">5 seconds</option>
 <option value="10">10 seconds</option>
 </select>
-</div>
-<button id="mirrorBtn">Toggle front camera mirror</button>
+<button id="mirrorBtn">Toggle Mirror</button>
 <button class="close" data-close>CLOSE</button>
 </div>
 
-<!-- PRESETS -->
 <div class="panel" id="presetsPanel">
 <h2>Camera Presets</h2>
 <h3>PHONE CAMERA</h3>
@@ -145,12 +141,11 @@ button{font:inherit;color:white;cursor:pointer}
 <button class="close" data-close>CLOSE</button>
 </div>
 
-<!-- PRO -->
 <div class="panel" id="proPanel">
 <h2>Professional Controls</h2>
 
 <div class="section">
-<div class="row"><label>Exposure compensation</label><span class="value" id="evValue">0.0</span></div>
+<div class="row"><label>Exposure</label><span class="value" id="evValue">0.0</span></div>
 <input id="exposure" type="range" min="-2" max="2" step="0.1" value="0">
 
 <div class="row"><label>Brightness</label><span class="value" id="brightnessValue">100%</span></div>
@@ -211,6 +206,7 @@ let recording=false;
 let recorder=null;
 let chunks=[];
 let timerId=null;
+let galleryURL=null;
 
 let settings={
 brightness:100,
@@ -222,7 +218,7 @@ whiteBalance:"auto",
 hdrStrength:0
 };
 
-let selectedPreset="Natural";
+let presetFilter="none";
 
 const phone={
 "Natural":"none",
@@ -265,8 +261,6 @@ const cinema={
 "Night Cinema":"brightness(80%) contrast(125%) saturate(85%)"
 };
 
-let presetFilter="none";
-
 function setStatus(message){
 status.textContent=message;
 }
@@ -286,9 +280,8 @@ const b=document.createElement("button");
 b.textContent=name;
 b.addEventListener("click",()=>{
 presetFilter=filter;
-selectedPreset=name;
 updateImage();
-setStatus(name+" PRESET");
+setStatus(name+" PRESET APPLIED");
 closePanels();
 });
 $(id).appendChild(b);
@@ -296,8 +289,8 @@ $(id).appendChild(b);
 }
 
 function whiteBalanceFilter(){
-const wb=settings.whiteBalance;
 let amount=settings.warmth;
+const wb=settings.whiteBalance;
 
 if(wb==="daylight")amount+=8;
 if(wb==="cloudy")amount+=16;
@@ -309,18 +302,18 @@ if(wb==="cool")amount-=25;
 amount=Math.max(-75,Math.min(75,amount));
 
 if(amount>0)return "sepia("+amount*.45+"%) saturate("+(100+amount*.25)+"%)";
-if(amount<0)return "hue-rotate("+Math.abs(amount)*.35+"deg) saturate("+(100+amount*.2)+"%)";
+if(amount<0)return "hue-rotate("+Math.abs(amount)*.35+"deg) saturate("+(100+Math.abs(amount)*.2)+"%)";
 return "";
 }
 
 function updateImage(){
 const effects=[];
 
-if(presetFilter&&presetFilter!=="none")effects.push(presetFilter);
+if(presetFilter!=="none")effects.push(presetFilter);
 
-let brightness=Number(settings.brightness)+Number(settings.exposure)*10;
-let contrast=Number(settings.contrast);
-let saturation=Number(settings.saturation);
+let brightness=settings.brightness+settings.exposure*10;
+let contrast=settings.contrast;
+let saturation=settings.saturation;
 
 if(night){
 brightness+=22;
@@ -339,18 +332,21 @@ effects.push("saturate("+Math.max(0,saturation)+"%)");
 const wb=whiteBalanceFilter();
 if(wb)effects.push(wb);
 
-video.style.filter=effects.join(" ");
-$("preview").style.filter=video.style.filter;
+const filter=effects.join(" ");
+video.style.filter=filter;
+$("preview").style.filter=filter;
 }
 
 async function startCamera(){
 try{
-if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
-throw new Error("Open this website in Chrome using HTTPS.");
+if(!navigator.mediaDevices?.getUserMedia){
+throw new Error("Use Chrome with HTTPS.");
 }
+
 if(stream)stream.getTracks().forEach(t=>t.stop());
 
 setStatus("REQUESTING CAMERA...");
+
 stream=await navigator.mediaDevices.getUserMedia({
 audio:false,
 video:{
@@ -361,10 +357,11 @@ height:{ideal:1080}
 });
 
 video.srcObject=stream;
-await video.play();
-$("startScreen").style.display="none";
 video.style.display="block";
 $("preview").style.display="none";
+await video.play();
+
+$("startScreen").style.display="none";
 updateImage();
 setStatus("CAMERA READY");
 
@@ -378,13 +375,17 @@ $("startScreen").style.display="flex";
 
 async function switchCamera(){
 facing=facing==="environment"?"user":"environment";
-if(stream)await startCamera();
+await startCamera();
 }
 
 function setZoom(value,button){
 zoom=value;
 document.querySelectorAll("[data-zoom]").forEach(b=>b.classList.remove("active"));
 button.classList.add("active");
+applyZoom();
+}
+
+function applyZoom(){
 video.style.transform="scale("+zoom+") scaleX("+(mirror&&facing==="user"?-1:1)+")";
 }
 
@@ -395,9 +396,15 @@ $("grid").style.display=gridOn?"block":"none";
 
 async function toggleFlash(){
 if(!stream)return setStatus("START CAMERA FIRST");
+
 const track=stream.getVideoTracks()[0];
 const caps=track.getCapabilities?track.getCapabilities():{};
-if(!caps.torch)return setStatus("FLASH NOT SUPPORTED");
+
+if(!caps.torch){
+setStatus("FLASH NOT SUPPORTED");
+return;
+}
+
 try{
 flash=!flash;
 await track.applyConstraints({advanced:[{torch:flash}]});
@@ -417,9 +424,9 @@ setStatus(night?"NIGHT MODE ON":"NIGHT MODE OFF");
 
 function toggleHDR(){
 hdr=!hdr;
-$("hdrBtn").classList.toggle("active",hdr);
 settings.hdrStrength=hdr?2:0;
 $("hdrStrength").value=String(settings.hdrStrength);
+$("hdrBtn").classList.toggle("active",hdr);
 updateImage();
 setStatus(hdr?"HDR EFFECT ON":"HDR EFFECT OFF");
 }
@@ -428,7 +435,6 @@ function setMode(value,button){
 mode=value;
 document.querySelectorAll("[data-mode]").forEach(b=>b.classList.remove("active"));
 button.classList.add("active");
-$("shutter").classList.toggle("recording",recording&&mode==="VIDEO");
 setStatus(value+" MODE");
 }
 
@@ -449,6 +455,14 @@ $("warmValue").textContent=settings.warmth;
 updateImage();
 }
 
+function setHDRStrength(){
+settings.hdrStrength=Number($("hdrStrength").value);
+hdr=settings.hdrStrength>0;
+$("hdrBtn").classList.toggle("active",hdr);
+updateImage();
+setStatus(hdr?"HDR EFFECT ON":"HDR EFFECT OFF");
+}
+
 function resetPro(){
 $("brightness").value=100;
 $("contrast").value=100;
@@ -457,21 +471,15 @@ $("exposure").value=0;
 $("warmth").value=0;
 $("whiteBalance").value="auto";
 $("hdrStrength").value=0;
+
 settings.hdrStrength=0;
 night=false;
 hdr=false;
+
 $("nightBtn").classList.remove("active");
 $("hdrBtn").classList.remove("active");
-updatePro();
-}
 
-function setHDRStrength(){
-const value=Number($("hdrStrength").value);
-settings.hdrStrength=value;
-hdr=value>0;
-$("hdrBtn").classList.toggle("active",hdr);
-updateImage();
-setStatus(hdr?"HDR EFFECT ON":"HDR EFFECT OFF");
+updatePro();
 }
 
 function aiEnhance(){
@@ -482,26 +490,60 @@ return;
 
 try{
 const canvas=document.createElement("canvas");
-canvas.width=32;
-canvas.height=32;
+canvas.width=64;
+canvas.height=64;
+
 const ctx=canvas.getContext("2d",{willReadFrequently:true});
-ctx.drawImage(video,0,0,32,32);
-const data=ctx.getImageData(0,0,32,32).data;
+ctx.drawImage(video,0,0,64,64);
 
+const pixels=ctx.getImageData(0,0,64,64).data;
 let total=0;
-for(let i=0;i<data.length;i+=4){
-total+=(data[i]+data[i+1]+data[i+2])/3;
-}
-const average=total/(data.length/4);
+let red=0,green=0,blue=0;
+const count=pixels.length/4;
 
-$("brightness").value=average<65?125:average>190?90:105;
-$("contrast").value=average<65?112:110;
-$("saturation").value=110;
-$("exposure").value=average<65?1:0;
+for(let i=0;i<pixels.length;i+=4){
+red+=pixels[i];
+green+=pixels[i+1];
+blue+=pixels[i+2];
+total+=(pixels[i]+pixels[i+1]+pixels[i+2])/3;
+}
+
+const average=total/count;
+const r=red/count;
+const g=green/count;
+const b=blue/count;
+
+let brightness=105;
+let contrast=110;
+let saturation=110;
+let exposure=0.5;
+let warmth=0;
+
+if(average<65){
+brightness=135;
+contrast=118;
+exposure=1.5;
+}else if(average>185){
+brightness=95;
+contrast=110;
+exposure=-0.5;
+}
+
+if(r>g+20&&r>b+20)warmth=-8;
+if(b>r+20&&b>g+15)warmth=8;
+
+$("brightness").value=brightness;
+$("contrast").value=contrast;
+$("saturation").value=saturation;
+$("exposure").value=exposure;
+$("warmth").value=warmth;
+
 updatePro();
-setStatus("AUTO ENHANCE APPLIED");
-}catch(e){
-setStatus("AUTO ENHANCE UNAVAILABLE");
+setStatus("AI AUTO ENHANCE COMPLETE");
+
+}catch(error){
+console.error(error);
+setStatus("ENHANCEMENT FAILED");
 }
 }
 
@@ -513,7 +555,8 @@ return;
 
 const canvas=document.createElement("canvas");
 const ratio=$("ratio").value;
-let w=video.videoWidth,h=video.videoHeight;
+let w=video.videoWidth;
+let h=video.videoHeight;
 
 if(ratio==="16:9"){
 if(w/h>16/9)w=h*16/9;
@@ -521,11 +564,13 @@ else h=w*9/16;
 }
 if(ratio==="1:1"){
 const side=Math.min(w,h);
-w=side;h=side;
+w=side;
+h=side;
 }
 
 canvas.width=Math.round(w);
 canvas.height=Math.round(h);
+
 const ctx=canvas.getContext("2d");
 
 if(mirror&&facing==="user"){
@@ -538,11 +583,13 @@ ctx.drawImage(video,0,0,canvas.width,canvas.height);
 
 canvas.toBlob(blob=>{
 if(!blob)return setStatus("PHOTO FAILED");
+
 const url=URL.createObjectURL(blob);
 const a=document.createElement("a");
 a.href=url;
 a.download="ProCam-"+Date.now()+".jpg";
 a.click();
+
 setStatus("PHOTO SAVED");
 setTimeout(()=>URL.revokeObjectURL(url),10000);
 },"image/jpeg",Number($("quality").value));
@@ -553,7 +600,7 @@ if(mode==="VIDEO")return toggleRecording();
 if(!stream)return startCamera();
 
 const seconds=Number($("timer").value);
-if(!seconds)return takePhoto();
+if(seconds===0)return takePhoto();
 
 let remaining=seconds;
 clearInterval(timerId);
@@ -572,6 +619,7 @@ setStatus("PHOTO IN "+remaining);
 
 function toggleRecording(){
 if(!stream)return setStatus("START CAMERA FIRST");
+
 if(!window.MediaRecorder)return setStatus("VIDEO NOT SUPPORTED");
 
 if(recording){
@@ -585,12 +633,14 @@ return;
 try{
 const options=MediaRecorder.isTypeSupported("video/webm;codecs=vp8")
 ?{mimeType:"video/webm;codecs=vp8"}:{};
+
 chunks=[];
 recorder=new MediaRecorder(stream,options);
 
 recorder.ondataavailable=e=>{
 if(e.data&&e.data.size)chunks.push(e.data);
 };
+
 recorder.onstop=()=>{
 const blob=new Blob(chunks,{type:"video/webm"});
 const url=URL.createObjectURL(blob);
@@ -601,11 +651,14 @@ a.click();
 setStatus("VIDEO SAVED");
 setTimeout(()=>URL.revokeObjectURL(url),10000);
 };
+
 recorder.start();
 recording=true;
 $("shutter").classList.add("recording");
 setStatus("RECORDING...");
+
 }catch(e){
+console.error(e);
 setStatus("RECORDING FAILED");
 }
 }
@@ -614,29 +667,39 @@ function openGallery(){
 const picker=document.createElement("input");
 picker.type="file";
 picker.accept="image/*";
+
 picker.onchange=()=>{
 const file=picker.files[0];
 if(!file)return;
-$("preview").src=URL.createObjectURL(file);
+
+if(galleryURL)URL.revokeObjectURL(galleryURL);
+galleryURL=URL.createObjectURL(file);
+
+$("preview").src=galleryURL;
 $("preview").style.display="block";
 video.style.display="none";
 setStatus("GALLERY IMAGE");
 };
+
 picker.click();
 }
 
 function toggleMirror(){
 mirror=!mirror;
-video.style.transform="scale("+zoom+") scaleX("+(mirror&&facing==="user"?-1:1)+")";
+applyZoom();
 setStatus(mirror?"MIRROR ON":"MIRROR OFF");
 }
 
-// Preset buttons
+function resetPreset(){
+presetFilter="none";
+updateImage();
+setStatus("FILTER RESET");
+}
+
 buildPresets(phone,"phonePresets");
 buildPresets(camera,"cameraPresets");
 buildPresets(cinema,"cinemaPresets");
 
-// Main controls
 $("startButton").addEventListener("click",startCamera);
 $("switchBtn").addEventListener("click",switchCamera);
 $("flashBtn").addEventListener("click",toggleFlash);
@@ -654,9 +717,11 @@ $("mirrorBtn").addEventListener("click",toggleMirror);
 document.querySelectorAll("[data-zoom]").forEach(b=>{
 b.addEventListener("click",()=>setZoom(Number(b.dataset.zoom),b));
 });
+
 document.querySelectorAll("[data-mode]").forEach(b=>{
 b.addEventListener("click",()=>setMode(b.dataset.mode,b));
 });
+
 document.querySelectorAll("[data-close]").forEach(b=>{
 b.addEventListener("click",closePanels);
 });
@@ -664,15 +729,11 @@ b.addEventListener("click",closePanels);
 ["brightness","contrast","saturation","exposure","warmth"].forEach(id=>{
 $(id).addEventListener("input",updatePro);
 });
+
 $("whiteBalance").addEventListener("change",updatePro);
 $("hdrStrength").addEventListener("change",setHDRStrength);
-
 $("resetPro").addEventListener("click",resetPro);
-$("resetPreset").addEventListener("click",()=>{
-presetFilter="none";
-updateImage();
-setStatus("FILTER RESET");
-});
+$("resetPreset").addEventListener("click",resetPreset);
 
 </script>
 </body>
