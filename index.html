@@ -4,682 +4,435 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<meta name="theme-color" content="#f5f0e8">
+<meta name="theme-color" content="#08090b">
 <title>ProCam Studio</title>
 
 <style>
-:root{
- --bg:#f5f0e8;
- --panel:#fffdf9;
- --brown:#765239;
- --dark:#493526;
- --cream:#e9ddcd;
- --beige:#d5bda4;
- --text:#493526;
- --muted:#927c68;
- --border:#d9c9b7;
- --white:#fff;
-}
 *{box-sizing:border-box;margin:0;padding:0}
-body{
- background:var(--bg);
- color:var(--text);
- font-family:Arial,sans-serif;
- overflow:hidden;
-}
+body{background:#050505;color:white;font-family:Arial,sans-serif;overflow:hidden}
 button,select,input{font:inherit}
-button{cursor:pointer;touch-action:manipulation}
-.camera{
- height:100dvh;width:100%;position:relative;
- background:var(--bg);overflow:hidden;
+button{cursor:pointer;-webkit-tap-highlight-color:transparent;border:0}
+
+.app{height:100dvh;width:100%;position:relative;overflow:hidden;background:#050505}
+.preview{position:absolute;inset:0;background:#050505;overflow:hidden}
+#video{width:100%;height:100%;object-fit:cover;filter:none}
+#photoPreview{display:none;width:100%;height:100%;object-fit:contain;background:#050505}
+
+.topbar{
+ position:absolute;top:0;left:0;right:0;height:105px;
+ z-index:8;display:flex;align-items:center;justify-content:space-between;
+ padding:20px 24px;
+ background:linear-gradient(to bottom,rgba(0,0,0,.52),transparent);
 }
-#video{
- width:100%;height:100%;object-fit:cover;
- position:absolute;inset:0;transform-origin:center;
- background:#d8c9b7;
+.logo{font-size:21px;letter-spacing:4px;color:white;font-weight:500}
+.topbar small{display:block;color:#aaa;margin-top:8px;font-size:13px}
+.round-control{
+ width:65px;height:65px;border-radius:50%;
+ color:white;background:rgba(35,35,35,.28);
+ border:1.5px solid rgba(255,255,255,.45);
+ backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+ font-size:24px;
 }
-#preview{
- position:absolute;inset:0;width:100%;height:100%;
- object-fit:contain;display:none;background:#e9ddcd;
+.side-controls{
+ position:absolute;right:22px;top:24%;
+ display:flex;flex-direction:column;gap:16px;z-index:7;
 }
-.top{
- position:absolute;top:0;left:0;right:0;padding:17px;
- display:flex;justify-content:space-between;align-items:center;
- background:linear-gradient(#f5f0e8ee,transparent);
- z-index:5;
+.side-controls .round-control{width:65px;height:65px}
+.side-controls .pro-float{font-size:19px}
+.zoom-controls{
+ position:absolute;bottom:255px;left:50%;
+ transform:translateX(-50%);
+ display:flex;gap:15px;z-index:7;
 }
-.logo{font-size:17px;font-weight:900;letter-spacing:2px;color:var(--dark)}
-.status{font-size:10px;color:var(--muted);margin-top:5px}
-.tool{
- width:42px;height:42px;border-radius:50%;
- border:1px solid var(--border);background:#fffdf9eF;
- color:var(--brown);font-size:16px;
- box-shadow:0 2px 8px #49352612;
+.zoom-btn{
+ width:68px;height:68px;border-radius:50%;
+ background:rgba(50,50,50,.58);color:white;
+ font-size:18px;backdrop-filter:blur(10px);
 }
-.tools{
- position:absolute;right:12px;top:19%;
- display:flex;flex-direction:column;gap:10px;z-index:5;
+.zoom-btn.active{background:white;color:#222}
+
+.status{
+ position:absolute;top:155px;left:20px;right:20px;
+ display:flex;justify-content:center;z-index:3;
+ font-size:13px;text-shadow:0 1px 6px black;
 }
-.zoom{
- position:absolute;bottom:176px;left:0;right:0;
- display:flex;justify-content:center;gap:12px;z-index:5;
-}
-.zoom button,.mode button{
- border:1px solid var(--border);
- background:#fffdf9eF;color:var(--dark);
- padding:10px 15px;border-radius:25px;font-size:12px;
-}
-.zoom button.active,.mode button.active{
- background:var(--brown);color:white;border-color:var(--brown);
-}
-.mode button[data-mode="VIDEO"].active{background:#a9362c;border-color:#a9362c}
-.bottom{
- position:absolute;bottom:0;left:0;right:0;
- padding:14px 18px 25px;
- background:linear-gradient(transparent,#f5f0e8 35%);
- z-index:5;
-}
-.mode{display:flex;justify-content:center;gap:9px;margin-bottom:18px}
-.capture{display:flex;align-items:center;justify-content:space-around}
-.shutter{
- width:70px;height:70px;border-radius:50%;
- border:5px solid var(--brown);background:white;
- box-shadow:0 0 0 5px #76523922;
-}
-.shutter.recording{background:#b83a32;border-color:#b83a32}
-.small{
- width:43px;height:43px;border-radius:50%;
- background:white;border:1px solid var(--border);
- color:var(--brown);font-size:18px;
-}
-.panel{
- display:none;position:absolute;z-index:10;
- left:4%;right:4%;top:10%;bottom:17%;
- overflow-y:auto;overscroll-behavior:contain;
- background:var(--panel);
- border:1px solid var(--border);
- border-radius:19px;padding:17px;
- box-shadow:0 8px 35px #49352635;
- color:var(--text);
-}
-.panel h3{font-size:18px;margin-bottom:12px;color:var(--dark)}
-.panel h4{margin:17px 0 8px;color:var(--brown);font-size:13px}
-.panel button{
- background:var(--cream);color:var(--dark);
- border:1px solid var(--border);
- border-radius:10px;padding:10px;margin:3px;
- font-size:12px;
-}
-.panel button.active{background:var(--brown);color:white}
-.panel input[type=range]{width:100%;accent-color:var(--brown);margin:9px 0 15px}
-.panel label{display:block;font-size:13px;color:var(--muted);margin-top:10px}
-.panel select{
- width:100%;padding:11px;margin:7px 0 12px;
- background:#f5f0e8;color:var(--dark);
- border:1px solid var(--border);border-radius:9px;
-}
-.preset-grid{display:grid;grid-template-columns:1fr 1fr;gap:5px}
-.preset-grid button{margin:2px;min-height:39px}
-.close{
- width:100%;margin-top:17px!important;
- background:var(--brown)!important;color:white!important;
-}
-.hint{font-size:11px;color:var(--muted);line-height:1.5;margin-bottom:12px}
+.status span{background:#0005;padding:7px 12px;border-radius:20px}
+#recordStatus{position:absolute;left:0;top:35px}
 #grid{
- display:none;position:absolute;inset:0;z-index:2;
- pointer-events:none;
+ display:none;position:absolute;inset:0;pointer-events:none;
  background:
- linear-gradient(90deg,transparent 33%,#ffffffa0 33.2%,transparent 33.5%,transparent 66%,#ffffffa0 66.2%,transparent 66.5%),
- linear-gradient(transparent 33%,#ffffffa0 33.2%,transparent 33.5%,transparent 66%,#ffffffa0 66.2%,transparent 66.5%);
+ linear-gradient(90deg,transparent 33.1%,#ffffff55 33.3%,transparent 33.6%,transparent 66.3%,#ffffff55 66.6%,transparent 66.9%),
+ linear-gradient(0deg,transparent 33.1%,#ffffff55 33.3%,transparent 33.6%,transparent 66.3%,#ffffff55 66.6%,transparent 66.9%);
 }
-#status{
- position:absolute;top:78px;left:0;right:0;
- text-align:center;z-index:4;font-size:11px;
- color:white;text-shadow:0 1px 4px #000;
- pointer-events:none;
-}
-.focus-ring{
+#focusRing{
  display:none;position:absolute;width:65px;height:65px;
- border:2px solid #ffdc76;border-radius:8px;
- z-index:6;pointer-events:none;transform:translate(-50%,-50%);
+ border:2px solid #e5c28e;border-radius:50%;
+ transform:translate(-50%,-50%);pointer-events:none;
 }
-.palette{
- display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin:12px 0;
+
+.bottom{
+ position:absolute;bottom:0;left:0;right:0;height:240px;
+ z-index:8;padding:12px 10px 20px;
+ background:linear-gradient(to top,rgba(0,0,0,.58),transparent);
 }
-.swatch{
- height:48px;border-radius:9px;border:1px solid #0002;
+.modes{display:flex;justify-content:center;gap:12px;margin-bottom:22px}
+.mode{
+ padding:15px 23px;border-radius:35px;
+ background:rgba(50,50,50,.58);color:white;
+ font-size:17px;backdrop-filter:blur(10px);
 }
-.palette-item{text-align:center;font-size:10px;color:var(--muted)}
-.palette-item span{display:block;margin-top:5px}
-#timerCount{
- position:absolute;top:35%;left:0;right:0;
- text-align:center;font-size:65px;font-weight:bold;
- color:white;text-shadow:0 2px 10px #000;z-index:7;
- pointer-events:none;
+.mode.active{background:white;color:#222}
+.capture-row{display:flex;justify-content:space-around;align-items:center}
+.capture{
+ width:112px;height:112px;border-radius:50%;
+ background:white;border:8px solid rgba(255,255,255,.38);
+ box-shadow:0 0 0 3px rgba(0,0,0,.25);
+}
+.capture.video{background:#e52323}
+.side-btn{
+ width:62px;height:62px;border-radius:50%;
+ background:rgba(50,50,50,.35);color:white;
+ border:1px solid #777;font-size:20px;
+ backdrop-filter:blur(10px);
+}
+
+.panel{
+ display:none;position:absolute;z-index:15;
+ left:8px;right:8px;bottom:10px;
+ max-height:68%;overflow-y:auto;
+ background:rgba(244,234,224,.97);color:#2b1d15;
+ border-radius:22px;padding:16px;
+ box-shadow:0 5px 30px #000b;
+ backdrop-filter:blur(20px);
+}
+.panel.show{display:block}
+.panel-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:13px}
+.panel-head h3{font-size:17px}
+.close{background:#493528;color:white;padding:8px 13px;border-radius:12px}
+.section-title{font-size:13px;font-weight:bold;margin:16px 0 9px;color:#765139}
+.preset-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.preset{
+ background:#ddcbbb;color:#2b1d15;border-radius:12px;
+ padding:12px 4px;font-size:11px;min-height:45px;
+}
+.preset.active{background:#765139;color:white}
+.control{margin:14px 0}
+.control label{display:flex;justify-content:space-between;font-size:13px;margin-bottom:7px}
+.control input[type=range]{width:100%;accent-color:#855b3d}
+.control select{
+ width:100%;padding:11px;border:0;border-radius:10px;
+ background:#ddcbbb;color:#2b1d15;
+}
+.panel-actions{display:flex;flex-wrap:wrap;gap:8px}
+.action{background:#765139;color:white;border-radius:12px;padding:11px 13px;font-size:12px}
+.info{font-size:11px;line-height:1.6;margin-top:13px;color:#594435}
+#message{
+ position:absolute;z-index:25;top:115px;left:50%;
+ transform:translateX(-50%);background:#000d;color:white;
+ padding:10px 15px;border-radius:20px;font-size:12px;
+ display:none;max-width:90%;text-align:center;
+}
+#galleryInput{display:none}
+
+@media(max-height:750px){
+ .side-controls{gap:9px;top:20%}
+ .side-controls .round-control{width:49px;height:49px;font-size:19px}
+ .zoom-controls{bottom:225px}
+ .zoom-btn{width:53px;height:53px}
+ .bottom{height:220px}
+ .modes{margin-bottom:15px}
+ .mode{padding:12px 17px;font-size:14px}
+ .capture{width:85px;height:85px}
+ .side-btn{width:52px;height:52px}
+ .status{top:115px}
 }
 </style>
 </head>
 
 <body>
-<div class="camera">
+<div class="app">
 
-<video id="video" autoplay playsinline muted></video>
-<img id="preview" alt="Gallery preview">
-<div id="grid"></div>
-<div class="focus-ring" id="focusRing"></div>
-<div id="timerCount"></div>
+<div class="preview" id="preview">
+ <video id="video" autoplay playsinline muted></video>
+ <img id="photoPreview" alt="Photo preview">
 
-<div class="top">
+ <div class="status">
+  <span id="cameraStatus">STARTING CAMERA...</span>
+  <span id="recordStatus">● READY</span>
+ </div>
+
+ <div id="grid"></div>
+ <div id="focusRing"></div>
+
+ <div class="side-controls">
+  <button class="round-control" id="flashFloat">⚡</button>
+  <button class="round-control" id="gridFloat">▦</button>
+  <button class="round-control" id="paletteFloat">🎨</button>
+  <button class="round-control" id="rotateFloat">↻</button>
+  <button class="round-control pro-float" id="proFloat">PRO</button>
+ </div>
+
+ <div class="zoom-controls">
+  <button class="zoom-btn active" data-zoom="1">1×</button>
+  <button class="zoom-btn" data-zoom="2">2×</button>
+  <button class="zoom-btn" data-zoom="3">3×</button>
+ </div>
+</div>
+
+<header class="topbar">
  <div>
   <div class="logo">PROCAM STUDIO</div>
-  <div class="status">MOBILE CAMERA • PREMIUM EDITION</div>
+  <small>MOBILE CAMERA</small>
  </div>
- <button class="tool" onclick="openPanel('settings')">⚙</button>
-</div>
+ <button class="round-control" id="settingsFloat">⚙</button>
+</header>
 
-<div id="status">STARTING CAMERA...</div>
-
-<div class="tools">
- <button class="tool" onclick="startCamera()">◉</button>
- <button class="tool" onclick="toggleFlash()">⚡</button>
- <button class="tool" onclick="toggleGrid()">▦</button>
- <button class="tool" onclick="openPanel('phone')">📱</button>
- <button class="tool" onclick="openPanel('cameraPresets')">📷</button>
- <button class="tool" onclick="switchCamera()">↻</button>
- <button class="tool" onclick="openPanel('pro')">PRO</button>
-</div>
-
-<div class="zoom">
- <button class="active" onclick="setZoom(1,this)">1×</button>
- <button onclick="setZoom(2,this)">2×</button>
- <button onclick="setZoom(3,this)">3×</button>
-</div>
+<div id="message"></div>
 
 <div class="bottom">
- <div class="mode">
-  <button class="active" data-mode="PHOTO" onclick="setMode('PHOTO',this)">PHOTO</button>
-  <button data-mode="VIDEO" onclick="setMode('VIDEO',this)">VIDEO</button>
-  <button data-mode="PORTRAIT" onclick="setMode('PORTRAIT',this)">PORTRAIT</button>
+ <div class="modes">
+  <button class="mode" data-mode="photo">PHOTO</button>
+  <button class="mode" data-mode="video">VIDEO</button>
+  <button class="mode" data-mode="portrait">PORTRAIT</button>
  </div>
- <div class="capture">
-  <button class="small" onclick="openGallery()">▣</button>
-  <button class="shutter" id="shutter" onclick="capture()"></button>
-  <button class="small" onclick="switchCamera()">↻</button>
+
+ <div class="capture-row">
+  <button class="side-btn" id="galleryBtn">▣</button>
+  <button class="capture" id="captureBtn"></button>
+  <button class="side-btn" id="bottomSwitchBtn">↻</button>
  </div>
 </div>
 
 <!-- PHONE PRESETS -->
-<div class="panel" id="phone">
- <h3>📱 Phone Presets</h3>
- <p class="hint">Smartphone-inspired camera colour styles.</p>
- <div class="preset-grid" id="phoneList"></div>
-
- <h4>White & Brown Collection</h4>
- <div class="preset-grid" id="colourList"></div>
-
- <h4>UI Colour Palette</h4>
- <div class="palette">
-  <div class="palette-item"><div class="swatch" style="background:#fffdf9"></div><span>Pure White</span></div>
-  <div class="palette-item"><div class="swatch" style="background:#f5f0e8"></div><span>Ivory</span></div>
-  <div class="palette-item"><div class="swatch" style="background:#e9ddcd"></div><span>Cream</span></div>
-  <div class="palette-item"><div class="swatch" style="background:#d5bda4"></div><span>Beige</span></div>
-  <div class="palette-item"><div class="swatch" style="background:#967052"></div><span>Mocha</span></div>
-  <div class="palette-item"><div class="swatch" style="background:#493526"></div><span>Chocolate</span></div>
- </div>
- <button onclick="resetLook()">Reset Look</button>
- <button class="close" onclick="closePanels()">Close</button>
-</div>
+<section class="panel" id="phonePanel">
+ <div class="panel-head"><h3>PHONE PRESETS</h3><button class="close" data-close>✕</button></div>
+ <div class="section-title">APPLE IPHONE</div><div class="preset-grid" id="phoneApple"></div>
+ <div class="section-title">SAMSUNG GALAXY</div><div class="preset-grid" id="phoneSamsung"></div>
+ <div class="section-title">GOOGLE PIXEL</div><div class="preset-grid" id="phonePixel"></div>
+ <div class="section-title">XIAOMI / REDMI / POCO</div><div class="preset-grid" id="phoneXiaomi"></div>
+ <div class="section-title">ONEPLUS / OPPO / VIVO / REALME</div><div class="preset-grid" id="phoneChina"></div>
+ <div class="section-title">OTHER PHONES</div><div class="preset-grid" id="phoneOther"></div>
+</section>
 
 <!-- CAMERA PRESETS -->
-<div class="panel" id="cameraPresets">
- <h3>📷 Camera Presets</h3>
- <p class="hint">Professional camera-inspired looks.</p>
- <div class="preset-grid" id="cameraList"></div>
- <button onclick="resetLook()">Reset Look</button>
- <button class="close" onclick="closePanels()">Close</button>
-</div>
+<section class="panel" id="cameraPanel">
+ <div class="panel-head"><h3>CAMERA PRESETS</h3><button class="close" data-close>✕</button></div>
+ <div class="section-title">SONY</div><div class="preset-grid" id="camSony"></div>
+ <div class="section-title">CANON</div><div class="preset-grid" id="camCanon"></div>
+ <div class="section-title">NIKON</div><div class="preset-grid" id="camNikon"></div>
+ <div class="section-title">FUJIFILM</div><div class="preset-grid" id="camFuji"></div>
+ <div class="section-title">LEICA / PANASONIC</div><div class="preset-grid" id="camLeica"></div>
+ <div class="section-title">CINEMA CAMERAS</div><div class="preset-grid" id="camCinema"></div>
+ <div class="section-title">CREATIVE LOOKS</div><div class="preset-grid" id="camCreative"></div>
+</section>
 
 <!-- PRO SETTINGS -->
-<div class="panel" id="pro">
- <h3>PRO CAMERA SETTINGS</h3>
+<section class="panel" id="proPanel">
+ <div class="panel-head"><h3>PRO CAMERA SETTINGS</h3><button class="close" data-close>✕</button></div>
 
- <h4>Exposure</h4>
- <input id="exposure" type="range" min="-2" max="2" step=".1" value="0" oninput="updateControls()">
+ <div class="section-title">IMAGE SETTINGS</div>
+ <div class="control"><label>Brightness <span id="brightnessValue">100%</span></label><input type="range" id="brightness" min="50" max="160" value="100"></div>
+ <div class="control"><label>Contrast <span id="contrastValue">100%</span></label><input type="range" id="contrast" min="50" max="180" value="100"></div>
+ <div class="control"><label>Saturation <span id="saturationValue">100%</span></label><input type="range" id="saturation" min="0" max="200" value="100"></div>
+ <div class="control"><label>Exposure <span id="exposureValue">0</span></label><input type="range" id="exposure" min="-40" max="40" value="0"></div>
+ <div class="control"><label>Zoom <span id="zoomValue">1.0x</span></label><input type="range" id="zoom" min="1" max="3" step=".1" value="1"></div>
 
- <h4>Brightness</h4>
- <input id="brightness" type="range" min="60" max="150" value="100" oninput="updateControls()">
+ <div class="section-title">HDR SETTINGS</div>
+ <div class="control"><label>HDR Strength <span id="hdrStrengthValue">50%</span></label><input type="range" id="hdrStrength" min="0" max="100" value="50"></div>
+ <div class="control"><label>Highlights <span id="highlightsValue">0</span></label><input type="range" id="highlights" min="-50" max="50" value="0"></div>
+ <div class="control"><label>Shadows <span id="shadowsValue">0</span></label><input type="range" id="shadows" min="-50" max="50" value="0"></div>
+ <div class="control"><label>HDR Contrast <span id="hdrContrastValue">100%</span></label><input type="range" id="hdrContrast" min="70" max="150" value="100"></div>
+ <div class="panel-actions"><button class="action" id="hdrToggle">HDR ON/OFF</button></div>
 
- <h4>Contrast</h4>
- <input id="contrast" type="range" min="60" max="160" value="100" oninput="updateControls()">
+ <div class="section-title">WHITE BALANCE</div>
+ <div class="control"><label>White Balance Mode</label>
+  <select id="whiteBalance">
+   <option value="auto">Auto</option><option value="daylight">Daylight</option>
+   <option value="cloudy">Cloudy</option><option value="shade">Shade</option>
+   <option value="tungsten">Tungsten</option><option value="fluorescent">Fluorescent</option>
+   <option value="warm">Warm</option><option value="cool">Cool</option>
+  </select>
+ </div>
+ <div class="control"><label>Temperature <span id="tempValue">0</span></label><input type="range" id="temperature" min="-40" max="40" value="0"></div>
+ <div class="control"><label>Tint <span id="tintValue">0</span></label><input type="range" id="tint" min="-30" max="30" value="0"></div>
 
- <h4>Saturation</h4>
- <input id="saturation" type="range" min="0" max="200" value="100" oninput="updateControls()">
+ <div class="section-title">OTHER CAMERA TOOLS</div>
+ <div class="control"><label>Photo Ratio</label>
+  <select id="ratio"><option value="4:3">4:3</option><option value="16:9">16:9</option><option value="1:1">1:1</option></select>
+ </div>
+ <div class="panel-actions">
+  <button class="action" id="aiBtn">✨ AI ENHANCE</button>
+  <button class="action" id="resetBtn">RESET</button>
+  <button class="action" id="flashBtn">FLASH OFF</button>
+  <button class="action" id="timerBtn">3 SEC TIMER</button>
+  <button class="action" id="focusBtn">AUTO FOCUS</button>
+ </div>
+ <p class="info">HDR and AI Enhance are visual effects. Actual hardware HDR, optical zoom, flash and manual focus depend on your phone and browser.</p>
+</section>
 
- <h4>HDR Simulation</h4>
- <button id="hdrButton" onclick="toggleHDR()">HDR OFF</button>
+<!-- SUPPORT -->
+<section class="panel" id="supportPanel">
+ <div class="panel-head"><h3>SUPPORT</h3><button class="close" data-close>✕</button></div>
+ <p class="info">
+  <b>Camera not starting?</b><br>
+  Open the website using HTTPS and allow camera permission.<br><br>
+  <b>Video not recording?</b><br>
+  Use a browser that supports MediaRecorder and WebM.<br><br>
+  <b>Presets:</b><br>
+  Choose a phone or camera look before taking a photo or recording.<br><br>
+  <b>Portrait:</b><br>
+  Autofocus depends on device support. Real background blur requires subject segmentation.
+ </p>
+ <div class="panel-actions"><button class="action" id="restartBtn">RESTART CAMERA</button></div>
+</section>
 
- <h4>Highlights</h4>
- <input id="highlights" type="range" min="-100" max="100" value="0" oninput="updateControls()">
-
- <h4>Shadows</h4>
- <input id="shadows" type="range" min="-100" max="100" value="0" oninput="updateControls()">
-
- <h4>White Balance</h4>
- <select id="whiteBalance" onchange="updateControls()">
-  <option value="0">Auto</option>
-  <option value="10">Daylight</option>
-  <option value="20">Cloudy</option>
-  <option value="30">Shade</option>
-  <option value="-15">Tungsten</option>
-  <option value="-8">Fluorescent</option>
-  <option value="15">Warm</option>
-  <option value="-12">Cool</option>
- </select>
-
- <h4>Colour Temperature</h4>
- <input id="temperature" type="range" min="-30" max="30" value="0" oninput="updateControls()">
-
- <h4>Tint</h4>
- <input id="tint" type="range" min="-30" max="30" value="0" oninput="updateControls()">
-
- <h4>AI Enhance</h4>
- <p class="hint">Applies an automatic visual enhancement preset.</p>
- <button onclick="aiEnhance()">✨ AI ENHANCE</button>
-
- <h4>Video Look</h4>
- <label style="display:flex;align-items:center;gap:8px">
-  <input type="checkbox" id="recordLook">
-  Apply selected look to recorded video (720p)
- </label>
- <p class="hint">Filtered recording uses extra processing and may be slower on some phones.</p>
-
- <button onclick="resetControls()">Reset All</button>
- <button class="close" onclick="closePanels()">Close</button>
-</div>
-
-<!-- CAMERA SETTINGS -->
-<div class="panel" id="settings">
- <h3>Camera Settings</h3>
-
- <label>Photo Ratio</label>
- <select id="ratio">
-  <option>4:3</option>
-  <option>16:9</option>
-  <option>1:1</option>
- </select>
-
- <label>Photo Quality</label>
- <select id="quality">
-  <option value=".98">Maximum</option>
-  <option value=".9">High</option>
-  <option value=".8">Medium</option>
- </select>
-
- <label>Video Resolution</label>
- <select id="resolution">
-  <option value="1280">720p - Smooth</option>
-  <option value="1920">1080p - High</option>
- </select>
-
- <label>Video Frame Rate</label>
- <select id="fps">
-  <option value="24">24 FPS</option>
-  <option value="30">30 FPS</option>
- </select>
-
- <label>Photo Timer</label>
- <select id="timer">
-  <option value="0">Off</option>
-  <option value="3">3 Seconds</option>
-  <option value="5">5 Seconds</option>
-  <option value="10">10 Seconds</option>
- </select>
-
- <button onclick="toggleMirror()">Mirror Front Camera</button>
- <button onclick="setFocus()">Enable Autofocus</button>
- <button onclick="applyCameraSettings()">Apply Video Settings</button>
- <button class="close" onclick="closePanels()">Close</button>
-</div>
-
+<input type="file" id="galleryInput" accept="image/*,video/*">
 </div>
 
 <script>
+(() => {
 "use strict";
 
-const video=document.getElementById("video");
-const statusText=document.getElementById("status");
-const shutter=document.getElementById("shutter");
-const preview=document.getElementById("preview");
+const $=id=>document.getElementById(id);
+const video=$("video"),photoPreview=$("photoPreview");
+const message=$("message"),captureBtn=$("captureBtn");
 
-let stream=null;
-let facing="environment";
-let zoom=1;
-let mirror=false;
-let flash=false;
-let gridOn=false;
-let mode="PHOTO";
-let recording=false;
-let recorder=null;
-let recordedChunks=[];
-let timerId=null;
-let hdr=false;
-let baseFilter="none";
-let galleryMode=false;
-let recordingCanvas=null;
-let recordingContext=null;
-let animationFrame=null;
-let recordingStream=null;
-let timerRunning=false;
+let stream=null,facing="environment",mode="photo";
+let recording=false,recorder=null,canvas=null,ctx=null;
+let canvasStream=null,frame=null,flash=false,grid=false,hdr=false;
+let zoom=1,timerInterval=null,baseFilter="",galleryURL=null;
 
-const phonePresets={
- "Normal":"none",
- "iPhone Natural":"saturate(108%) contrast(103%)",
- "iPhone Vivid":"saturate(130%) contrast(110%)",
- "iPhone Warm":"sepia(10%) saturate(112%)",
- "Samsung Natural":"saturate(110%) contrast(105%)",
- "Samsung Vivid":"saturate(140%) contrast(112%)",
- "Samsung Portrait":"saturate(112%) contrast(106%)",
- "Pixel Natural":"saturate(108%) contrast(108%)",
- "Pixel HDR":"contrast(118%) saturate(115%)",
- "Xiaomi Leica":"sepia(5%) contrast(115%) saturate(115%)",
- "Vivo ZEISS":"contrast(108%) saturate(110%)",
- "Oppo Natural":"saturate(108%) brightness(102%)",
- "OnePlus":"contrast(110%) saturate(118%)",
- "Cinematic Phone":"contrast(120%) saturate(85%)"
+const s={
+ brightness:100,contrast:100,saturation:100,exposure:0,
+ hdrStrength:50,highlights:0,shadows:0,hdrContrast:100,
+ temperature:0,tint:0,whiteBalance:"auto"
 };
 
-const cameraPresets={
- "Canon Portrait":"saturate(112%) contrast(105%)",
- "Canon Natural":"saturate(108%) contrast(105%)",
- "Sony Cinema":"contrast(120%) saturate(88%)",
- "Sony Landscape":"saturate(125%) contrast(112%)",
- "Nikon Portrait":"saturate(110%) contrast(108%)",
- "Nikon Landscape":"saturate(130%) contrast(112%)",
- "Fuji Film":"sepia(12%) saturate(125%) contrast(108%)",
- "Fuji Classic":"sepia(15%) saturate(110%) contrast(112%)",
- "Leica Look":"contrast(118%) saturate(110%)",
- "Kodak Film":"sepia(18%) saturate(118%) contrast(108%)",
- "Cinematic Teal":"hue-rotate(12deg) contrast(115%) saturate(90%)",
- "Black & White":"grayscale(100%)",
- "Vintage":"sepia(35%) saturate(85%)",
- "Moody":"brightness(85%) contrast(125%) saturate(80%)",
- "Vibrant":"saturate(155%) contrast(110%)",
- "Golden Hour":"sepia(20%) saturate(130%)"
+const groups={
+ phoneApple:[
+ ["iPhone Natural","contrast(103%) saturate(105%)"],["iPhone Vivid","contrast(112%) saturate(135%)"],
+ ["iPhone Warm","sepia(12%) saturate(110%)"],["iPhone Cool","hue-rotate(8deg)"],
+ ["iPhone Rich","contrast(118%) saturate(125%)"],["iPhone Soft","brightness(106%) contrast(95%)"],
+ ["iPhone Cinematic","contrast(115%) saturate(112%)"],["iPhone Portrait","brightness(106%) saturate(95%)"],
+ ["iPhone Night","brightness(115%) contrast(110%)"]
+ ],
+ phoneSamsung:[
+ ["Galaxy Natural","contrast(105%) saturate(108%)"],["Galaxy Vivid","contrast(115%) saturate(145%)"],
+ ["Galaxy Warm","sepia(10%) saturate(120%)"],["Galaxy Cool","hue-rotate(12deg)"],
+ ["Galaxy Portrait","brightness(108%)"],["Galaxy Landscape","saturate(140%) contrast(112%)"],
+ ["Galaxy Cinema","contrast(120%) saturate(115%)"],["Galaxy Night","brightness(120%) contrast(108%)"]
+ ],
+ phonePixel:[
+ ["Pixel Natural","contrast(108%) saturate(105%)"],["Pixel HDR Look","contrast(118%) saturate(112%)"],
+ ["Pixel Warm","sepia(12%)"],["Pixel Cool","hue-rotate(10deg)"],
+ ["Pixel Portrait","brightness(107%) contrast(105%)"],["Pixel Night","brightness(120%) contrast(110%)"],
+ ["Pixel Rich","saturate(125%) contrast(115%)"]
+ ],
+ phoneXiaomi:[
+ ["Xiaomi Vivid","saturate(135%) contrast(112%)"],["Xiaomi Natural","contrast(105%) saturate(105%)"],
+ ["Redmi Standard","contrast(105%)"],["Redmi Vivid","saturate(130%) contrast(110%)"],
+ ["POCO Dynamic","contrast(115%) saturate(125%)"],["POCO Cinema","contrast(120%) saturate(115%)"],
+ ["Xiaomi Warm","sepia(12%) saturate(115%)"],["Xiaomi Night","brightness(115%) contrast(110%)"]
+ ],
+ phoneChina:[
+ ["OnePlus Natural","contrast(106%) saturate(108%)"],["OnePlus Vivid","saturate(130%) contrast(110%)"],
+ ["OPPO Natural","brightness(103%) saturate(105%)"],["OPPO Portrait","brightness(108%) contrast(102%)"],
+ ["Vivo Vivid","saturate(135%) contrast(110%)"],["Vivo Portrait","brightness(108%) saturate(105%)"],
+ ["Realme Vivid","saturate(140%) contrast(112%)"],["Huawei Natural","contrast(108%) saturate(105%)"],
+ ["Honor Vivid","saturate(130%) contrast(110%)"]
+ ],
+ phoneOther:[
+ ["Motorola Natural","contrast(105%) saturate(105%)"],["Nothing Clean","contrast(108%) saturate(105%)"],
+ ["Sony Xperia","contrast(110%) saturate(108%)"],["Classic Phone","sepia(8%) contrast(105%)"],
+ ["Bright Day","brightness(112%) saturate(110%)"],["Deep Night","brightness(90%) contrast(125%)"],
+ ["Soft Skin Look","brightness(108%) saturate(92%)"]
+ ],
+ camSony:[
+ ["Sony S-Cinetone Look","contrast(110%) saturate(105%)"],["Sony S-Log Look","contrast(85%) saturate(80%)"],
+ ["Sony Standard","contrast(108%) saturate(108%)"],["Sony Vivid","saturate(130%) contrast(112%)"],
+ ["Sony Portrait","brightness(106%) contrast(105%)"],["Sony Landscape","saturate(135%) contrast(112%)"]
+ ],
+ camCanon:[
+ ["Canon Neutral","contrast(105%) saturate(100%)"],["Canon Standard","contrast(110%) saturate(110%)"],
+ ["Canon Portrait","brightness(107%) saturate(105%)"],["Canon Landscape","saturate(135%) contrast(115%)"],
+ ["Canon Warm","sepia(12%) saturate(115%)"],["Canon Cinema","contrast(115%) saturate(108%)"]
+ ],
+ camNikon:[
+ ["Nikon Standard","contrast(108%) saturate(108%)"],["Nikon Neutral","contrast(95%) saturate(95%)"],
+ ["Nikon Vivid","contrast(115%) saturate(130%)"],["Nikon Portrait","brightness(107%) saturate(105%)"],
+ ["Nikon Landscape","saturate(140%) contrast(112%)"]
+ ],
+ camFuji:[
+ ["Fuji Provia Look","contrast(108%) saturate(112%)"],["Fuji Velvia Look","saturate(145%) contrast(115%)"],
+ ["Fuji Astia Look","brightness(105%) contrast(100%)"],["Fuji Classic Chrome Look","saturate(85%) contrast(115%)"],
+ ["Fuji Acros Look","grayscale(100%) contrast(120%)"],["Fuji Nostalgic Look","sepia(15%) saturate(95%)"]
+ ],
+ camLeica:[
+ ["Leica Natural Look","contrast(110%) saturate(105%)"],["Leica Monochrome Look","grayscale(100%) contrast(120%)"],
+ ["Leica Rich Look","contrast(120%) saturate(115%)"],["Lumix Natural","contrast(105%) saturate(105%)"],
+ ["Lumix Cinema","contrast(115%) saturate(110%)"]
+ ],
+ camCinema:[
+ ["Blackmagic Film Look","contrast(90%) saturate(90%)"],["Blackmagic Cinema","contrast(115%) saturate(108%)"],
+ ["RED Cinema Look","contrast(120%) saturate(115%)"],["ARRI Film Look","contrast(108%) saturate(95%)"],
+ ["Hollywood Warm","sepia(13%) contrast(115%)"],["Teal & Orange","hue-rotate(-10deg) saturate(120%) contrast(110%)"]
+ ],
+ camCreative:[
+ ["Cinematic","contrast(120%) saturate(115%)"],["Vintage Film","sepia(25%) saturate(80%)"],
+ ["Black & White","grayscale(100%) contrast(120%)"],["Moody","brightness(90%) contrast(130%)"],
+ ["Golden Hour","sepia(18%) saturate(130%)"],["Cool Blue","hue-rotate(15deg) saturate(110%)"],
+ ["Dreamy","brightness(110%) contrast(90%)"],["Street Photography","contrast(120%) saturate(105%)"],
+ ["Clean Studio","brightness(105%) contrast(108%)"],["Brown & Cream","sepia(18%) saturate(90%)"],
+ ["Dramatic","contrast(135%) saturate(110%)"],["Natural Film","contrast(105%) saturate(95%)"]
+ ]
 };
 
-const colourPresets={
- "White + Brown":"sepia(17%) saturate(75%) brightness(110%) contrast(105%)",
- "Cream White":"sepia(10%) saturate(65%) brightness(115%)",
- "Mocha Brown":"sepia(32%) saturate(85%) contrast(110%)",
- "Soft Beige":"sepia(18%) saturate(75%) brightness(108%)",
- "Coffee":"sepia(38%) saturate(105%) contrast(112%)",
- "Chocolate":"sepia(40%) saturate(90%) brightness(90%)",
- "Warm Film":"sepia(20%) saturate(115%)",
- "Clean White":"brightness(112%) saturate(85%) contrast(105%)",
- "Soft Pastel":"saturate(75%) brightness(110%) contrast(90%)",
- "Rose Gold":"sepia(15%) hue-rotate(-8deg) saturate(115%)"
-};
+function notify(text){
+ message.textContent=text;message.style.display="block";
+ clearTimeout(notify.timer);
+ notify.timer=setTimeout(()=>message.style.display="none",2600);
+}
+function closePanels(){
+ document.querySelectorAll(".panel").forEach(p=>p.classList.remove("show"));
+}
+function openPanel(id){
+ closePanels();$(id).classList.add("show");
+}
+document.querySelectorAll("[data-close]").forEach(b=>b.addEventListener("click",closePanels));
 
-function populatePresets(id,data){
- const parent=document.getElementById(id);
- Object.keys(data).forEach(name=>{
-  const button=document.createElement("button");
-  button.textContent=name;
-  button.onclick=()=>applyPreset(name,data[name]);
-  parent.appendChild(button);
+const ids={
+ phoneApple:"phoneApple",phoneSamsung:"phoneSamsung",phonePixel:"phonePixel",
+ phoneXiaomi:"phoneXiaomi",phoneChina:"phoneChina",phoneOther:"phoneOther",
+ camSony:"camSony",camCanon:"camCanon",camNikon:"camNikon",camFuji:"camFuji",
+ camLeica:"camLeica",camCinema:"camCinema",camCreative:"camCreative"
+};
+Object.entries(groups).forEach(([key,list])=>{
+ list.forEach(([name,filter])=>{
+  const b=document.createElement("button");
+  b.className="preset";b.textContent=name;
+  b.addEventListener("click",()=>{
+   baseFilter=filter;
+   document.querySelectorAll(".preset").forEach(x=>x.classList.remove("active"));
+   b.classList.add("active");
+   updatePreview();notify(name+" applied");
+  });
+  $(ids[key]).appendChild(b);
  });
-}
-
-populatePresets("phoneList",phonePresets);
-populatePresets("cameraList",cameraPresets);
-populatePresets("colourList",colourPresets);
-
-function setStatus(message){
- statusText.textContent=message;
-}
+});
 
 async function startCamera(){
- if(recording){
-  setStatus("STOP RECORDING FIRST");
-  return;
+ if(!navigator.mediaDevices?.getUserMedia){
+  notify("Camera needs HTTPS or localhost.");return;
  }
-
+ if(recording){notify("Stop recording first.");return;}
  try{
-  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
-   setStatus("OPEN WEBSITE IN CHROME HTTPS");
-   return;
-  }
-
-  if(stream){
-   stream.getTracks().forEach(track=>track.stop());
-   stream=null;
-  }
-
-  galleryMode=false;
-  preview.style.display="none";
-  video.style.display="block";
-
-  setStatus("STARTING CAMERA...");
-
-  const width=Number(document.getElementById("resolution").value);
-  const fps=Number(document.getElementById("fps").value);
-
-  stream=await navigator.mediaDevices.getUserMedia({
-   video:{
-    facingMode:{ideal:facing},
-    width:{ideal:width},
-    height:{ideal:width===1920?1080:720},
-    frameRate:{ideal:fps,max:fps}
-   },
+  if(stream)stream.getTracks().forEach(t=>t.stop());
+  video.srcObject=null;video.controls=false;video.muted=true;
+  $("cameraStatus").textContent="STARTING CAMERA...";
+  const constraints={
+   video:{facingMode:{ideal:facing},width:{ideal:1280},height:{ideal:720},frameRate:{ideal:30,max:30}},
    audio:true
-  });
-
-  video.srcObject=stream;
-  await video.play();
-
-  updateTransform();
-  setStatus("CAMERA READY");
-
-  setFocus();
-
- }catch(error){
-  console.error(error);
-  setStatus("CAMERA ERROR: "+error.name);
- }
-}
-
-function updateTransform(){
- video.style.transform=
-  "scale("+zoom+") scaleX("+(mirror&&facing==="user"?-1:1)+")";
-}
-
-async function applyCameraSettings(){
- if(recording){
-  setStatus("STOP RECORDING FIRST");
-  return;
- }
- await startCamera();
- closePanels();
-}
-
-function stopCamera(){
- if(recording)toggleRecording();
- if(stream)stream.getTracks().forEach(t=>t.stop());
- stream=null;
- setStatus("CAMERA STOPPED");
-}
-
-async function switchCamera(){
- if(recording){
-  setStatus("STOP RECORDING FIRST");
-  return;
- }
- facing=facing==="environment"?"user":"environment";
- await startCamera();
-}
-
-function setZoom(value,btn){
- zoom=value;
- updateTransform();
- document.querySelectorAll(".zoom button").forEach(b=>b.classList.remove("active"));
- btn.classList.add("active");
-}
-
-function toggleGrid(){
- gridOn=!gridOn;
- document.getElementById("grid").style.display=gridOn?"block":"none";
-}
-
-async function toggleFlash(){
- if(!stream){
-  setStatus("START CAMERA FIRST");
-  return;
- }
-
- const track=stream.getVideoTracks()[0];
- const caps=track.getCapabilities?.();
-
- if(!caps||!caps.torch){
-  setStatus("FLASH NOT SUPPORTED ON THIS CAMERA");
-  return;
- }
-
- try{
-  flash=!flash;
-  await track.applyConstraints({advanced:[{torch:flash}]});
-  setStatus(flash?"FLASH ON":"FLASH OFF");
- }catch(error){
-  flash=false;
-  setStatus("FLASH NOT AVAILABLE");
- }
-}
-
-function openPanel(id){
- const panel=document.getElementById(id);
- if(!panel)return;
-
- const wasOpen=panel.style.display==="block";
-
- document.querySelectorAll(".panel").forEach(p=>{
-  p.style.display="none";
- });
-
- if(!wasOpen){
-  panel.style.display="block";
-  setStatus(id.toUpperCase()+" OPEN");
- }
-}
-
-function closePanels(){
- document.querySelectorAll(".panel").forEach(p=>{
-  p.style.display="none";
- });
- setStatus("CAMERA READY");
-}
-
-function setMode(value,btn){
- mode=value;
-
- document.querySelectorAll(".mode button").forEach(b=>{
-  b.classList.remove("active");
- });
-
- btn.classList.add("active");
-
- shutter.classList.toggle("recording",value==="VIDEO"&&recording);
-
- if(value==="PORTRAIT"){
-  setStatus("PORTRAIT MODE • TAP TO FOCUS");
- }else{
-  setStatus(value+" MODE");
- }
-}
-
-function applyPreset(name,filter){
- baseFilter=filter;
- updateControls();
- closePanels();
- setStatus(name+" APPLIED");
-}
-
-function resetLook(){
- baseFilter="none";
- resetControls(false);
- closePanels();
- setStatus("LOOK RESET");
-}
-
-function getFilter(){
- const brightness=Number(document.getElementById("brightness").value);
- const contrast=Number(document.getElementById("contrast").value);
- const saturation=Number(document.getElementById("saturation").value);
- const exposure=Number(document.getElementById("exposure").value);
- const wb=Number(document.getElementById("whiteBalance").value);
- const temp=Number(document.getElementById("temperature").value);
- const tint=Number(document.getElementById("tint").value);
- const highlights=Number(document.getElementById("highlights").value);
- const shadows=Number(document.getElementById("shadows").value);
-
- const b=brightness+exposure*10+shadows*.05-highlights*.025;
- const c=contrast+(hdr?12:0)+Math.abs(highlights)*.03;
- const s=saturation;
- const sepia=Math.max(0,wb+temp)*.22;
- const hue=(wb+temp)*.3+tint*.3;
-
- return [
-  baseFilter,
-  "brightness("+b+"%)",
-  "contrast("+c+"%)",
-  "saturate("+s+"%)",
-  "sepia("+sepia+"%)",
-  "hue-rotate("+hue+"deg)"
- ].join(" ");
-}
-
-function updateControls(){
- const filter=getFilter();
- video.style.filter=filter;
-}
-
-function toggleHDR(){
- hdr=!hdr;
- document.getElementById("hdrButton").textContent=hdr?"HDR ON":"HDR OFF";
- updateControls();
- setStatus(hdr?"HDR SIMULATION ON":"HDR OFF");
-}
-
-function aiEnhance(){
- document.getElementById("brightness").value=108;
- document.getElementById("contrast").value=112;
- document.getElementById("saturation").value=112;
- document.getElementById("highlights").value=-15;
- document.getElementById("shadows").value=20;
- document.getElementById("exposure").value=0;
-
- hdr=true;
- document.getElementById("hdrButton").textContent="HDR ON";
-
- updateControls();
- setStatus("ENHANCEMENT APPLIED");
-}
-
-function resetControls(showMessage=true){
- const defaults={
-  brightness:100,
-  contrast:100,
-  saturation:100,
-  highlights:0,
-  shadows:0,
-  exposure:0,
-  temperature:0,
-  tint:0
- };
-
- Object.entries(defaults).forEach(([id,value])=>{
-  document.getElementById(id).value=value;
- });
-
- document.getElementById("whiteBalance").value="0";
-
- hdr=false;
- document.getElementById("hdrButt
+  };
+  try{stream=await navigator.mediaDevices.getUserMedia(constraints);}
+  catch(e){stream=await navigator.mediaDevices.getUserMedia({...constraints,audio:false});}
+  
