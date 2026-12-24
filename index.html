@@ -19,6 +19,10 @@ body{background:#08090b;color:white;font-family:Arial;overflow:hidden}
 .zoom{position:absolute;bottom:175px;left:0;right:0;display:flex;justify-content:center;gap:12px;z-index:4}
 .zoom button,.mode button{border:0;background:#222b;color:white;padding:10px 14px;border-radius:22px}
 .zoom button.active,.mode button.active{background:#fff;color:#111}
+.mode button[data-mode="VIDEO"].active{background:#e60000;color:#fff}
+#focusMark{display:none;position:absolute;z-index:6;width:54px;height:54px;border:2px solid #ffe36e;border-radius:8px;transform:translate(-50%,-50%);pointer-events:none;box-shadow:0 0 10px #0009}
+#focusMark:before,#focusMark:after{content:"";position:absolute;background:#ffe36e}
+#focusMark:before{width:12px;height:2px;left:19px;top:24px}#focusMark:after{height:12px;width:2px;left:24px;top:19px}
 .bottom{position:absolute;bottom:0;left:0;right:0;padding:14px 18px 25px;background:linear-gradient(transparent,#000d 25%);z-index:4}
 .mode{display:flex;justify-content:center;gap:9px;margin-bottom:17px}
 .capture{display:flex;align-items:center;justify-content:space-around}
@@ -38,6 +42,7 @@ body{background:#08090b;color:white;font-family:Arial;overflow:hidden}
 <video id="video" autoplay playsinline muted></video>
 <img id="preview">
 <div id="grid"></div>
+<div id="focusMark"></div>
 
 <div class="top">
 <div><div class="logo">PROCAM STUDIO</div><div class="status">MOBILE CAMERA</div></div>
@@ -102,6 +107,11 @@ body{background:#08090b;color:white;font-family:Arial;overflow:hidden}
 <input type="range" min="60" max="160" value="100" oninput="setFilter('contrast',this.value+'%')">
 <p>Saturation</p>
 <input type="range" min="0" max="200" value="100" oninput="setFilter('saturate',this.value+'%')">
+<p>HDR effect</p>
+<input id="hdr" type="range" min="0" max="100" value="0" oninput="setHDR(this.value)">
+<p>White balance</p>
+<select id="whiteBalance" onchange="setWhiteBalance(this.value)"><option value="normal">Auto</option><option value="warm">Warm</option><option value="cool">Cool</option><option value="daylight">Daylight</option><option value="shade">Shade</option></select>
+<button onclick="autoEnhance()">AI Auto Enhance</button>
 <button onclick="closePanels()">Close</button>
 </div>
 </div>
@@ -113,19 +123,45 @@ let stream=null,facing="environment",zoom=1,gridOn=false;
 let flash=false,mirror=false,mode="PHOTO",recording=false;
 let recorder=null,recordedChunks=[],timerId=null;
 let filters={brightness:"100%",contrast:"100%",saturate:"100%"};
-let activePreset="none",recordCanvas=null,recordCanvasStream=null,recordDrawTimer=null;
+let activePreset="none",recordCanvas=null,recordCanvasStream=null,recordDrawTimer=null,hdrStrength=0,whiteBalance="normal";
 
 const presets={
 "Normal":"none",
+"Samsung Galaxy Natural":"saturate(108%) contrast(105%)",
+"Samsung Galaxy Vivid":"saturate(145%) contrast(112%)",
+"Samsung Galaxy Portrait":"saturate(112%) contrast(108%)",
+"Samsung Galaxy Warm":"sepia(10%) saturate(115%)",
+"Samsung Galaxy Night":"brightness(112%) contrast(108%) saturate(110%)",
 "iPhone Natural":"saturate(105%) contrast(103%)",
 "iPhone Vivid":"saturate(130%) contrast(108%)",
-"Samsung Natural":"saturate(110%) contrast(105%)",
-"Samsung Vivid":"saturate(145%) contrast(112%)",
-"Pixel Natural":"saturate(108%) contrast(106%)",
+"iPhone Warm":"sepia(8%) saturate(110%)",
+"iPhone Cool":"hue-rotate(8deg) saturate(95%)",
+"iPhone Dramatic":"contrast(125%) saturate(105%)",
+"Google Pixel Natural":"saturate(108%) contrast(106%)",
+"Google Pixel Rich":"saturate(125%) contrast(112%)",
+"Google Pixel Portrait":"saturate(112%) contrast(108%)",
+"Xiaomi Natural":"saturate(110%) contrast(105%)",
+"Xiaomi Leica Authentic":"sepia(5%) saturate(95%) contrast(110%)",
+"Xiaomi Leica Vibrant":"saturate(138%) contrast(110%)",
+"OnePlus Natural":"saturate(108%) contrast(105%)",
+"OnePlus Vivid":"saturate(135%) contrast(110%)",
+"OnePlus Warm":"sepia(12%) saturate(112%)",
+"Vivo Natural":"saturate(108%) contrast(105%)",
+"Vivo Portrait":"saturate(115%) contrast(108%)",
+"Vivo Vivid":"saturate(140%) contrast(110%)",
+"OPPO Natural":"saturate(108%) contrast(105%)",
+"OPPO Vivid":"saturate(138%) contrast(110%)",
+"Sony Xperia Natural":"saturate(100%) contrast(108%)",
+"Sony Xperia Cinema":"saturate(88%) contrast(120%)",
+"Motorola Natural":"saturate(105%) contrast(104%)",
+"Realme Vivid":"saturate(140%) contrast(110%)",
+"Nothing Phone Monochrome":"grayscale(100%) contrast(112%)",
 "Canon Portrait":"saturate(110%) contrast(105%)",
 "Sony Cinema":"saturate(90%) contrast(115%)",
 "Nikon Landscape":"saturate(125%) contrast(110%)",
 "Fuji Film":"sepia(12%) saturate(125%) contrast(105%)",
+"DSLR Portrait":"saturate(112%) contrast(108%)",
+"DSLR Film":"sepia(10%) contrast(112%) saturate(105%)",
 "Cinematic":"saturate(85%) contrast(120%)",
 "Vintage":"sepia(35%) saturate(85%)",
 "Black & White":"grayscale(100%)",
@@ -145,7 +181,7 @@ return;
 if(stream)stream.getTracks().forEach(t=>t.stop());
 statusText.textContent="STARTING CAMERA...";
 stream=await navigator.mediaDevices.getUserMedia({
-video:{facingMode:{ideal:facing},width:{ideal:1280},height:{ideal:720},frameRate:{ideal:30,max:30}},
+video:{facingMode:{ideal:facing},width:{ideal:1280},height:{ideal:720},frameRate:{ideal:24,max:30}},
 audio:false
 });
 video.srcObject=stream;
@@ -217,7 +253,17 @@ statusText.textContent=name+" PRESET";
 }
 
 function updateCameraFilter(){
-video.style.filter=[activePreset,...Object.values(filters)].filter(Boolean).join(" ");
+const wb=whiteBalance==="warm"?"sepia(10%)":whiteBalance==="cool"?"hue-rotate(8deg)":whiteBalance==="daylight"?"saturate(108%)":whiteBalance==="shade"?"sepia(7%) saturate(112%)":"";
+const hdr=hdrStrength?`contrast(${100+hdrStrength*.18}%) saturate(${100+hdrStrength*.12}%)` : "";
+video.style.filter=[activePreset,...Object.values(filters),wb,hdr].filter(Boolean).join(" ");
+}
+function setHDR(v){hdrStrength=Number(v);updateCameraFilter();}
+function setWhiteBalance(v){whiteBalance=v;updateCameraFilter();}
+function autoEnhance(){
+filters={brightness:"106%",contrast:"112%",saturate:"112%"};
+const controls=document.querySelectorAll('#pro input[type="range"]');
+if(controls[1])controls[1].value=106;if(controls[2])controls[2].value=112;if(controls[3])controls[3].value=112;
+updateCameraFilter();statusText.textContent="AUTO ENHANCE APPLIED";
 }
 function setFilter(type,value){
 filters[type]=value;
@@ -246,23 +292,21 @@ statusText.textContent="GALLERY IMAGE";
 picker.click();
 }
 
-// Tap the preview to request a focus adjustment when the browser exposes it.
-video.addEventListener("click",async e=>{
+// Tap the live preview in Portrait mode to request camera focus when supported.
+document.querySelector('.camera').addEventListener('pointerdown',async e=>{
 if(!stream||mode!=="PORTRAIT")return;
-const track=stream.getVideoTracks()[0];
-const caps=track.getCapabilities?.()||{};
-const settings=track.getSettings?.()||{};
+if(e.target.closest('button,.panel,select,input'))return;
+const mark=document.getElementById('focusMark');
+mark.style.left=e.clientX+'px';mark.style.top=e.clientY+'px';mark.style.display='block';
+clearTimeout(window.focusMarkTimer);window.focusMarkTimer=setTimeout(()=>mark.style.display='none',900);
+const track=stream.getVideoTracks()[0],caps=track.getCapabilities?.()||{};
 try{
 const advanced={};
-if(Array.isArray(caps.focusMode))advanced.focusMode=caps.focusMode.includes("single-shot")?"single-shot":(caps.focusMode.includes("continuous")?"continuous":undefined);
-if(caps.pointsOfInterest){
-const r=video.getBoundingClientRect();
-advanced.pointsOfInterest=[{x:Math.max(0,Math.min(1,(e.clientX-r.left)/r.width)),y:Math.max(0,Math.min(1,(e.clientY-r.top)/r.height))}];
-}
+if(Array.isArray(caps.focusMode))advanced.focusMode=caps.focusMode.includes('single-shot')?'single-shot':(caps.focusMode.includes('continuous')?'continuous':undefined);
+if(caps.pointsOfInterest){const r=video.getBoundingClientRect();advanced.pointsOfInterest=[{x:Math.max(0,Math.min(1,(e.clientX-r.left)/r.width)),y:Math.max(0,Math.min(1,(e.clientY-r.top)/r.height))}];}
 Object.keys(advanced).forEach(k=>advanced[k]===undefined&&delete advanced[k]);
 if(Object.keys(advanced).length)await track.applyConstraints({advanced:[advanced]});
-statusText.textContent=Object.keys(advanced).length?"FOCUS REQUESTED":"AUTOFOCUS CONTROL NOT AVAILABLE ON THIS BROWSER";
-}catch(err){statusText.textContent="AUTOFOCUS IS CONTROLLED BY YOUR CAMERA";}
+}catch(err){/* The browser may keep autofocus fully automatic. */}
 });
 
 async function takePhoto(){
@@ -322,26 +366,27 @@ try{
 // Record a lightweight 720p canvas so the selected preset is baked into the video.
 recordCanvas=document.createElement("canvas");
 const sourceW=video.videoWidth||1280,sourceH=video.videoHeight||720;
-const scale=Math.min(1,1280/sourceW,720/sourceH);
+const scale=Math.min(1,960/sourceW,540/sourceH);
 recordCanvas.width=Math.max(2,Math.round(sourceW*scale));
 recordCanvas.height=Math.max(2,Math.round(sourceH*scale));
 const ctx=recordCanvas.getContext("2d",{alpha:false,desynchronized:true});
-const drawFrame=()=>{
+let lastFrame=0;
+const drawFrame=(now=0)=>{
 if(!recording&&recorder)return;
-ctx.filter=video.style.filter||"none";
-ctx.save();
+if(now-lastFrame>=1000/24){
+lastFrame=now;ctx.filter=video.style.filter||"none";ctx.save();
 if(mirror&&facing==="user"){ctx.translate(recordCanvas.width,0);ctx.scale(-1,1);}
-ctx.drawImage(video,0,0,recordCanvas.width,recordCanvas.height);
-ctx.restore();
+ctx.drawImage(video,0,0,recordCanvas.width,recordCanvas.height);ctx.restore();
+}
+if(recording)recordDrawTimer=requestAnimationFrame(drawFrame);
 };
-drawFrame();
-recordCanvasStream=recordCanvas.captureStream(30);
-recordDrawTimer=setInterval(drawFrame,33);
+recordCanvasStream=recordCanvas.captureStream(24);
+recording=true;requestAnimationFrame(drawFrame);
 recorder=new MediaRecorder(recordCanvasStream,{mimeType:mime,videoBitsPerSecond:4000000});
 recordedChunks=[];
 recorder.ondataavailable=e=>{if(e.data.size)recordedChunks.push(e.data);};
 recorder.onstop=()=>{
-clearInterval(recordDrawTimer);recordDrawTimer=null;
+cancelAnimationFrame(recordDrawTimer);recordDrawTimer=null;
 recordCanvasStream?.getTracks().forEach(t=>t.stop());recordCanvasStream=null;recordCanvas=null;
 const blob=new Blob(recordedChunks,{type:"video/webm"});
 const url=URL.createObjectURL(blob);
@@ -354,7 +399,7 @@ recorder.start(1000);
 recording=true;
 document.getElementById("shutter").classList.add("recording");
 statusText.textContent="RECORDING...";
-}catch(e){clearInterval(recordDrawTimer);recordDrawTimer=null;statusText.textContent="VIDEO RECORDING NOT SUPPORTED";}
+}catch(e){cancelAnimationFrame(recordDrawTimer);recordDrawTimer=null;statusText.textContent="VIDEO RECORDING NOT SUPPORTED";}
 }
 
 const list=document.getElementById("presetList");
